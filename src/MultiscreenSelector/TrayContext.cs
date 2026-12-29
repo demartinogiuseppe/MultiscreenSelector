@@ -9,6 +9,8 @@ internal sealed class TrayContext : ApplicationContext
     const int TitleMaxLength = 40;
     // A tray click deactivates the panel, which closes itself just before the click is delivered.
     const int JustClosedMs = 250;
+    // How long after a move that seems to have failed the window is looked at again.
+    const int ArrivalCheckMs = 2000;
 
     static readonly (SplitMode Mode, string Label)[] SplitLabels =
     [
@@ -183,8 +185,24 @@ internal sealed class TrayContext : ApplicationContext
         bool done = inPlace ? WindowMover.Activate(window.Handle)
             : area is null ? WindowMover.MoveTo(window.Handle, monitor, monitors)
             : WindowMover.MoveToArea(window.Handle, area.Bounds, monitor, monitors);
-        if (!done)
-            Warn($"Impossibile spostare «{Truncate(window.Title)}». Se il programma è avviato come amministratore, Windows non lo permette.");
+        if (done) return;
+
+        string message = $"Impossibile spostare «{Truncate(window.Title)}». Se il programma è avviato come amministratore, Windows non lo permette.";
+        if (inPlace)
+        {
+            Warn(message);
+            return;
+        }
+
+        // A slow program may still be acting on the move: look again before warning.
+        var timer = new System.Windows.Forms.Timer { Interval = ArrivalCheckMs };
+        timer.Tick += (_, _) =>
+        {
+            timer.Dispose();
+            if (!_disposed && !WindowMover.HasArrived(window.Handle, window.Frame, area is not null, monitor, monitors))
+                Warn(message);
+        };
+        timer.Start();
     }
 
     void Warn(string message) => _tray.ShowBalloonTip(BalloonMs, AppName, message, ToolTipIcon.Warning);

@@ -40,6 +40,17 @@ internal static class WindowMover
         return true;
     }
 
+    /// <summary>
+    /// Whether a move that reported failure has gone through after all: a slow program acts on the
+    /// requests after this app has stopped waiting.
+    /// </summary>
+    /// <param name="frameBefore">The frame before the move; only looked at for an area.</param>
+    public static bool HasArrived(IntPtr hwnd, Rectangle frameBefore, bool toArea, MonitorInfo target, IReadOnlyList<MonitorInfo> monitors) =>
+        Native.IsWindow(hwnd) && !Native.IsIconic(hwnd) &&
+        Monitors.FromWindow(hwnd, monitors)?.Handle == target.Handle &&
+        // An area may be on the monitor the window was already on: there, it must at least have moved.
+        (!toArea || GetFrame(hwnd) != frameBefore);
+
     /// <summary>The visible bounds: the window rectangle without the invisible resize borders.</summary>
     internal static Rectangle GetFrame(IntPtr hwnd) =>
         Native.DwmGetWindowAttribute(hwnd, Native.DWMWA_EXTENDED_FRAME_BOUNDS, out Native.RECT frame, Marshal.SizeOf<Native.RECT>()) == 0
