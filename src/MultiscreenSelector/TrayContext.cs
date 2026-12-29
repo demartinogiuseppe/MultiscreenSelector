@@ -27,6 +27,7 @@ internal sealed class TrayContext : ApplicationContext
     readonly TaskbarHook _taskbarHook;
     readonly IntPtr _iconHandle = DrawIcon();
     PanelForm? _panel;
+    Task _moves = Task.CompletedTask;
     long _panelClosedAt = -JustClosedMs;
     bool _trayClickCloses;
     bool _disposed;
@@ -182,10 +183,29 @@ internal sealed class TrayContext : ApplicationContext
 
         // Already there (the highlighted badge): only bring it to the front.
         bool inPlace = area is null ? monitor.Number == window.MonitorNumber : Areas.Fills(window.Frame, area.Bounds);
-        bool done = inPlace ? WindowMover.Activate(window.Handle)
-            : area is null ? WindowMover.MoveTo(window.Handle, monitor, monitors)
-            : WindowMover.MoveToArea(window.Handle, area.Bounds, monitor, monitors);
-        if (done) return;
+        // Off the UI thread: a move waits for the other program, a second and more. One at a time,
+        // so that two moves of the same window do not interleave.
+        var context = SynchronizationContext.Current!;
+        _moves = _moves.ContinueWith(_ =>
+        {
+            bool done = inPlace ? WindowMover.Activate(window.Handle)
+                : area is null ? WindowMover.MoveTo(window.Handle, monitor, monitors)
+                : WindowMover.MoveToArea(window.Handle, area.Bounds, monitor, monitors);
+            if (done) return;
+            try
+            {
+                context.Post(_ => AfterFailedMove(window, monitor, area, monitors, inPlace), null);
+            }
+            catch (InvalidOperationException)
+            {
+                // The app closed in the meantime: there is no UI thread left to warn from.
+            }
+        }, TaskScheduler.Default);
+    }
+
+    void AfterFailedMove(WindowInfo window, MonitorInfo monitor, Area? area, IReadOnlyList<MonitorInfo> monitors, bool inPlace)
+    {
+        if (_disposed) return;
 
         string message = $"Impossibile spostare «{Truncate(window.Title)}». Se il programma è avviato come amministratore, Windows non lo permette.";
         if (inPlace)
