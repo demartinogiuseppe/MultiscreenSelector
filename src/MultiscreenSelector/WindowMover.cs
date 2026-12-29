@@ -20,6 +20,8 @@ internal static class WindowMover
 
         bool moved = Native.IsIconic(hwnd) ? MoveMinimized(hwnd, source, target) : MoveShown(hwnd, source, target);
         if (!moved) return false;
+        // The requests are posted: a target that ignores them, or is hung, is still on the source monitor.
+        if (Monitors.FromWindow(hwnd, monitors)?.Handle != target.Handle) return false;
 
         Native.SetForegroundWindow(hwnd);
         return true;
