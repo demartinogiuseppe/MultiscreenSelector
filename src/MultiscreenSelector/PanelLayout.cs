@@ -95,12 +95,22 @@ internal sealed class PanelLayout
         return null;
     }
 
-    /// <summary>Bottom-right corner of the work area, no taller than the work area allows.</summary>
-    public static Rectangle FormBounds(Rectangle workArea, int width, int contentHeight, float scale)
+    /// <summary>
+    /// Bottom-right corner of the work area, no taller than the work area allows. With an anchor,
+    /// centred on it and just above it instead, as far as the work area allows.
+    /// </summary>
+    public static Rectangle FormBounds(Rectangle workArea, int width, int contentHeight, float scale, Point? anchor = null)
     {
         int margin = Scaled(8, scale);
         int height = Math.Min(contentHeight, workArea.Height - 2 * margin);
-        return new Rectangle(workArea.Right - margin - width, workArea.Bottom - margin - height, width, height);
+        int x = workArea.Right - margin - width;
+        int y = workArea.Bottom - margin - height;
+        if (anchor is { } a)
+        {
+            x = Math.Max(workArea.X + margin, Math.Min(a.X - width / 2, x));
+            y = Math.Max(workArea.Y + margin, Math.Min(a.Y - margin - height, y));
+        }
+        return new Rectangle(x, y, width, height);
     }
 
     Rectangle BadgeAt(int row, int x, int width) =>

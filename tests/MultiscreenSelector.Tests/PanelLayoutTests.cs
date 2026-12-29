@@ -76,6 +76,16 @@ public class PanelLayoutTests
         Assert.Equal(new Rectangle(1552, 895, 360, 137),
             PanelLayout.FormBounds(new Rectangle(0, 0, 1920, 1040), 360, 137, 1f));
 
+    [Theory]
+    [InlineData(800, 1060, 620, 895)]   // on the taskbar: centred, right above it
+    [InlineData(50, 1060, 8, 895)]      // near the left edge
+    [InlineData(1900, 1060, 1552, 895)] // near the right edge
+    [InlineData(800, 500, 620, 355)]    // anywhere else: above the anchor
+    [InlineData(800, 20, 620, 8)]       // taskbar at the top
+    public void FormBounds_WithAnchor_StaysInTheWorkArea(int anchorX, int anchorY, int x, int y) =>
+        Assert.Equal(new Rectangle(x, y, 360, 137),
+            PanelLayout.FormBounds(new Rectangle(0, 0, 1920, 1040), 360, 137, 1f, new Point(anchorX, anchorY)));
+
     [Fact] public void FormBounds_ManyWindows_CappedToWorkArea() =>
         Assert.Equal(new Rectangle(1552, 8, 360, 1024),
             PanelLayout.FormBounds(new Rectangle(0, 0, 1920, 1040), 360, 2000, 1f));

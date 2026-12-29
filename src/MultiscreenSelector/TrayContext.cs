@@ -22,6 +22,7 @@ internal sealed class TrayContext : ApplicationContext
     readonly NotifyIcon _tray;
     readonly ContextMenuStrip _menu = new();
     readonly HotKeyWindow _hotKeyWindow;
+    readonly TaskbarHook _taskbarHook;
     readonly IntPtr _iconHandle = DrawIcon();
     PanelForm? _panel;
     long _panelClosedAt = -JustClosedMs;
@@ -40,6 +41,7 @@ internal sealed class TrayContext : ApplicationContext
             e.Cancel = false;
         };
         _hotKeyWindow = new HotKeyWindow(TogglePanel);
+        _taskbarHook = new TaskbarHook(OpenForTaskbarButton);
 
         _tray = new NotifyIcon
         {
@@ -75,6 +77,7 @@ internal sealed class TrayContext : ApplicationContext
         if (disposing && !_disposed)
         {
             _disposed = true;
+            _taskbarHook.Dispose();
             Native.UnregisterHotKey(_hotKeyWindow.Handle, HotKeyId);
             _hotKeyWindow.DestroyHandle();
             _panel?.Close();
@@ -123,14 +126,29 @@ internal sealed class TrayContext : ApplicationContext
         }
 
         var monitors = Monitors.GetAll();
-        var windows = WindowList.GetAll(monitors);
-        // By monitor, not by work area: a tray click leaves the pointer on the taskbar.
-        var pointer = Native.MonitorFromPoint(Cursor.Position, Native.MONITOR_DEFAULTTONEAREST);
-        var monitor = monitors.FirstOrDefault(m => m.Handle == pointer) ?? monitors[0];
+        ShowPanel(monitors, WindowList.GetAll(monitors), anchor: null);
+    }
 
+    // Ctrl+right click on a taskbar button: the panel for that button's windows, right above it.
+    void OpenForTaskbarButton(Point point)
+    {
+        _panel?.Close();
+
+        var monitors = Monitors.GetAll();
+        var windows = WindowList.GetAll(monitors);
+        if (TaskbarButton.NameAt(point) is { } name)
+            windows = TaskbarButton.Filter(name, windows, TaskbarButton.AppNames);
+        ShowPanel(monitors, windows, point);
+    }
+
+    void ShowPanel(IReadOnlyList<MonitorInfo> monitors, IReadOnlyList<WindowInfo> windows, Point? anchor)
+    {
+        // By monitor, not by work area: a click on the taskbar leaves the pointer outside every work area.
+        var pointer = Native.MonitorFromPoint(anchor ?? Cursor.Position, Native.MONITOR_DEFAULTTONEAREST);
+        var monitor = monitors.FirstOrDefault(m => m.Handle == pointer) ?? monitors[0];
         var areas = monitors.Select(m => Areas.Split(m.WorkArea, _settings.GetSplit(m.Number))).ToList();
 
-        var panel = new PanelForm(windows, monitors, areas, monitor.WorkArea, monitor.Dpi / 96f);
+        var panel = new PanelForm(windows, monitors, areas, monitor.WorkArea, monitor.Dpi / 96f, anchor);
         panel.BadgeClicked += (window, target, area) => OnBadgeClicked(window, target, area, monitors);
         panel.FormClosed += (_, _) =>
         {

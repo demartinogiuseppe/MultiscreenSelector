@@ -25,7 +25,7 @@ internal sealed class PanelForm : Form
 
     /// <param name="areas">The areas of each monitor, in the same order as <paramref name="monitors"/>.</param>
     public PanelForm(IReadOnlyList<WindowInfo> windows, IReadOnlyList<MonitorInfo> monitors,
-        IReadOnlyList<IReadOnlyList<Area>> areas, Rectangle workArea, float scale)
+        IReadOnlyList<IReadOnlyList<Area>> areas, Rectangle workArea, float scale, Point? anchor = null)
     {
         _windows = windows;
         _monitors = monitors;
@@ -46,12 +46,12 @@ internal sealed class PanelForm : Form
         KeyPreview = true;
         BackColor = Background;
 
-        var bounds = PanelLayout.FormBounds(workArea, _layout.Width, _layout.ContentHeight, scale);
+        var bounds = PanelLayout.FormBounds(workArea, _layout.Width, _layout.ContentHeight, scale, anchor);
         bool scrolls = _layout.ContentHeight > bounds.Height;
         if (scrolls)
         {
             int scrollBarWidth = SystemInformation.GetVerticalScrollBarWidthForDpi((int)Math.Round(96 * scale));
-            bounds = PanelLayout.FormBounds(workArea, _layout.Width + scrollBarWidth, _layout.ContentHeight, scale);
+            bounds = PanelLayout.FormBounds(workArea, _layout.Width + scrollBarWidth, _layout.ContentHeight, scale, anchor);
         }
         Bounds = bounds;
 
