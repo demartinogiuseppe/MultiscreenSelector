@@ -2,6 +2,8 @@
 
 A small Windows tray tool that moves any open window to the monitor, or the part of a monitor, you click.
 
+![The panel: every open window, with one badge per monitor](docs/screenshots/panel.png)
+
 It does nothing you could not already do with `Win`+arrow keys. It just makes it quicker and more obvious: instead of pressing a shortcut several times and watching where the window lands, you see every window and every destination at once, and you click the one you want.
 
 ## Why use it
@@ -26,6 +28,10 @@ The panel lists every open window, minimized ones first. Each row has a numbered
 - Click the highlighted badge to simply bring the window to the front.
 - `Esc`, or a click anywhere else, closes the panel.
 
+`Ctrl`+right-click on a taskbar button shows only that window:
+
+![The panel opened from a taskbar button: one row, for that window](docs/screenshots/taskbar-button.png)
+
 ### Monitor areas
 
 Right-click the tray icon to split each monitor into areas:
@@ -36,6 +42,8 @@ Right-click the tray icon to split each monitor into areas:
 - **Quattro**: four quarters
 
 A split monitor gets extra badges (`1a`, `1b`, `1c`, `1d`…). Click one and the window is resized to fill that area exactly.
+
+![The panel with monitor 1 split in two and monitor 2 split in four](docs/screenshots/areas.png)
 
 The same menu has **Avvia con Windows**, to start the tool when you sign in.
 
