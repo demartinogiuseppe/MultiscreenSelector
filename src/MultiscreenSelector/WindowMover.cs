@@ -8,6 +8,8 @@ internal static class WindowMover
     // Every change to another process's window is posted, never sent: a hung target must not block this app.
     const uint MoveFlags = Native.SWP_NOZORDER | Native.SWP_NOACTIVATE | Native.SWP_ASYNCWINDOWPOS;
     const int StateTimeoutMs = 500;
+    // How long the rect must stay unchanged before the target is considered done with a move or a DPI resize.
+    const int SettleMs = 120;
 
     public static bool MoveTo(IntPtr hwnd, MonitorInfo target, IReadOnlyList<MonitorInfo> monitors)
     {
@@ -51,17 +53,16 @@ internal static class WindowMover
         }
 
         var before = GetRect(hwnd);
-        if (!SetRect(hwnd, Placement.Compute(before, source.WorkArea, source.Dpi, target.WorkArea, target.Dpi)))
-            return false;
-        bool applied = WaitUntil(() => GetRect(hwnd) != before);
+        var dest = Placement.Compute(before, source.WorkArea, source.Dpi, target.WorkArea, target.Dpi);
+        if (!SetRect(hwnd, dest)) return false;
 
         if (maximized)
         {
+            WaitForSettle(hwnd, before);
             Native.ShowWindowAsync(hwnd, Native.SW_MAXIMIZE);
             return true;
         }
-        // If the move has not happened yet, the current rect is stale and correcting it would undo the move.
-        return !applied || KeepInside(hwnd, target);
+        return Enforce(hwnd, before, dest, target);
     }
 
     static bool MoveMinimized(IntPtr hwnd, MonitorInfo source, MonitorInfo target)
@@ -76,23 +77,43 @@ internal static class WindowMover
         var normal = ToRectangle(placement.NormalPosition);
         normal.Location += offset;
         var dest = Placement.Compute(normal, source.WorkArea, source.Dpi, target.WorkArea, target.Dpi);
-        dest.Location -= offset;
+        var stored = dest with { Location = dest.Location - offset };
 
-        placement.NormalPosition = new Native.RECT { Left = dest.Left, Top = dest.Top, Right = dest.Right, Bottom = dest.Bottom };
+        placement.NormalPosition = new Native.RECT { Left = stored.Left, Top = stored.Top, Right = stored.Right, Bottom = stored.Bottom };
         placement.Flags |= Native.WPF_ASYNCWINDOWPLACEMENT;
         if (!Native.SetWindowPlacement(hwnd, ref placement)) return false;
 
+        var iconic = GetRect(hwnd);
         Native.ShowWindowAsync(hwnd, Native.SW_RESTORE);
-        return !WaitUntil(() => !Native.IsIconic(hwnd)) || KeepInside(hwnd, target);
+        return !WaitUntil(() => !Native.IsIconic(hwnd)) || Enforce(hwnd, iconic, dest, target);
     }
 
     // Second pass: the target application may resize itself, e.g. when it reacts to the new DPI.
-    static bool KeepInside(IntPtr hwnd, MonitorInfo target)
+    static bool Enforce(IntPtr hwnd, Rectangle before, Rectangle dest, MonitorInfo target)
     {
-        if (Native.IsZoomed(hwnd)) return true;
+        // If nothing has happened yet, the current rect is stale (or the iconic placeholder): correcting it would undo the move.
+        if (!WaitForSettle(hwnd, before) || Native.IsZoomed(hwnd)) return true;
+
         var rect = GetRect(hwnd);
+        if (rect != dest)
+        {
+            // A DPI-aware target scales the size a second time: put back the computed one.
+            if (!SetRect(hwnd, dest)) return false;
+            WaitForSettle(hwnd, rect);
+            rect = GetRect(hwnd);
+        }
+
         var clamped = ClampInto(rect, target.WorkArea);
         return clamped == rect || SetRect(hwnd, clamped);
+    }
+
+    // Waits for the rect to leave `before` and stop changing, up to the cap. False if it is still `before`.
+    static bool WaitForSettle(IntPtr hwnd, Rectangle before)
+    {
+        var detector = new SettleDetector(before, SettleMs);
+        var elapsed = Stopwatch.StartNew();
+        WaitUntil(() => detector.Add(GetRect(hwnd), elapsed.ElapsedMilliseconds));
+        return GetRect(hwnd) != before;
     }
 
     static bool SetRect(IntPtr hwnd, Rectangle rect) =>
@@ -115,5 +136,18 @@ internal static class WindowMover
             Thread.Sleep(10);
         }
         return true;
+    }
+
+    internal sealed class SettleDetector(Rectangle start, int settleMs)
+    {
+        readonly Rectangle start = start;
+        Rectangle last = start;
+        long since;
+
+        public bool Add(Rectangle rect, long elapsedMs)
+        {
+            if (rect != last) (last, since) = (rect, elapsedMs);
+            return last != this.start && elapsedMs - since >= settleMs;
+        }
     }
 }

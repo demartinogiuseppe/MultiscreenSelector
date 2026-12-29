@@ -24,4 +24,40 @@ public class WindowMoverTests
     [Fact] public void ClampInto_AlreadyInside_Unchanged() =>
         Assert.Equal(new Rectangle(10, 10, 100, 100),
             WindowMover.ClampInto(new Rectangle(10, 10, 100, 100), new Rectangle(0, 0, 1920, 1040)));
+
+    static readonly Rectangle Before = new(-32000, -32000, 160, 28);
+    static readonly Rectangle Moved = new(100, 100, 800, 600);
+    static readonly Rectangle Resized = new(100, 100, 1200, 900);
+
+    [Fact] public void SettleDetector_RectNeverChanges_NeverSettles()
+    {
+        var detector = new WindowMover.SettleDetector(Before, 120);
+        Assert.False(detector.Add(Before, 0));
+        Assert.False(detector.Add(Before, 1000));
+    }
+
+    [Fact] public void SettleDetector_ChangedAndStable_Settles()
+    {
+        var detector = new WindowMover.SettleDetector(Before, 120);
+        Assert.False(detector.Add(Moved, 10));
+        Assert.False(detector.Add(Moved, 129));
+        Assert.True(detector.Add(Moved, 130));
+    }
+
+    [Fact] public void SettleDetector_LaterResize_RestartsSettlePeriod()
+    {
+        var detector = new WindowMover.SettleDetector(Before, 120);
+        Assert.False(detector.Add(Moved, 10));
+        Assert.False(detector.Add(Resized, 100));
+        Assert.False(detector.Add(Resized, 200));
+        Assert.True(detector.Add(Resized, 220));
+    }
+
+    [Fact] public void SettleDetector_BackToStartingRect_DoesNotSettle()
+    {
+        var detector = new WindowMover.SettleDetector(Before, 120);
+        Assert.False(detector.Add(Moved, 10));
+        Assert.False(detector.Add(Before, 20));
+        Assert.False(detector.Add(Before, 500));
+    }
 }
