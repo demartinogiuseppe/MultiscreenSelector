@@ -12,6 +12,7 @@ internal sealed class PanelForm : Form
 
     readonly IReadOnlyList<WindowInfo> _windows;
     readonly IReadOnlyList<MonitorInfo> _monitors;
+    readonly IReadOnlyList<IReadOnlyList<Area>> _areas;
     readonly PanelLayout _layout;
     readonly Canvas _canvas = new();
     readonly Font _font;
@@ -19,14 +20,18 @@ internal sealed class PanelForm : Form
     readonly Bitmap?[] _icons;
     bool _closing;
 
-    public event Action<WindowInfo, MonitorInfo>? BadgeClicked;
+    /// <summary>The area is null when the monitor's number was clicked.</summary>
+    public event Action<WindowInfo, MonitorInfo, Area?>? BadgeClicked;
 
-    public PanelForm(IReadOnlyList<WindowInfo> windows, IReadOnlyList<MonitorInfo> monitors, Rectangle workArea, float scale)
+    /// <param name="areas">The areas of each monitor, in the same order as <paramref name="monitors"/>.</param>
+    public PanelForm(IReadOnlyList<WindowInfo> windows, IReadOnlyList<MonitorInfo> monitors,
+        IReadOnlyList<IReadOnlyList<Area>> areas, Rectangle workArea, float scale)
     {
         _windows = windows;
         _monitors = monitors;
+        _areas = areas;
         // With no windows there is still one row, for the message.
-        _layout = new PanelLayout(monitors.Count, Math.Max(windows.Count, 1), windows.Count(w => w.IsMinimized), scale);
+        _layout = new PanelLayout(areas.Select(a => a.Count).ToArray(), Math.Max(windows.Count, 1), windows.Count(w => w.IsMinimized), scale);
         // 9 pt = 12 px at scale 1. In pixels, so that it follows the scale of the target monitor.
         _font = new Font("Segoe UI", 12 * scale, GraphicsUnit.Pixel);
         _badgeFont = new Font(_font, FontStyle.Bold);
@@ -100,12 +105,13 @@ internal sealed class PanelForm : Form
         base.Dispose(disposing);
     }
 
-    (int Row, int MonitorIndex)? HitTest(Point p) => _windows.Count == 0 ? null : _layout.HitTest(p);
+    (int Row, int MonitorIndex, int AreaIndex)? HitTest(Point p) => _windows.Count == 0 ? null : _layout.HitTest(p);
 
     void ClickCanvas(object? sender, MouseEventArgs e)
     {
-        if (e.Button == MouseButtons.Left && HitTest(e.Location) is var (row, monitorIndex))
-            BadgeClicked?.Invoke(_windows[row], _monitors[monitorIndex]);
+        if (e.Button == MouseButtons.Left && HitTest(e.Location) is var (row, monitorIndex, areaIndex))
+            BadgeClicked?.Invoke(_windows[row], _monitors[monitorIndex],
+                areaIndex == PanelLayout.Number ? null : _areas[monitorIndex][areaIndex]);
     }
 
     void PaintCanvas(object? sender, PaintEventArgs e)
@@ -139,6 +145,17 @@ internal sealed class PanelForm : Form
                 TextRenderer.DrawText(g, _monitors[i].Number.ToString(), _badgeFont, rect,
                     current ? HighlightText : BadgeText,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+
+                for (int a = 0; a < _areas[i].Count; a++)
+                {
+                    var area = _areas[i][a];
+                    var areaRect = _layout.BadgeRect(row, i, a);
+                    bool filled = Areas.Fills(window.Frame, area.Bounds);
+                    g.FillRectangle(filled ? highlightBrush : badgeBrush, areaRect);
+                    TextRenderer.DrawText(g, $"{_monitors[i].Number}{area.Letter}", _badgeFont, areaRect,
+                        filled ? HighlightText : BadgeText,
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                }
             }
         }
 

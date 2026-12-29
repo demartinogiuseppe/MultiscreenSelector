@@ -4,7 +4,33 @@ namespace MultiscreenSelector.Tests;
 
 public class PanelLayoutTests
 {
-    static PanelLayout L(int monitors = 3, int rows = 4, int minimized = 2) => new(monitors, rows, minimized, 1f);
+    static PanelLayout L(int monitors = 3, int rows = 4, int minimized = 2) => new(new int[monitors], rows, minimized, 1f);
+
+    // Monitor 1 split in four, monitor 2 whole, monitor 3 split in two.
+    static PanelLayout Split() => new(new[] { 4, 0, 2 }, 4, 2, 1f);
+
+    [Fact] public void Areas_FollowTheirMonitorNumber_AndMonitorsAreSetApart()
+    {
+        // From the right: 3b, 3a, 3, wider gap, 2, wider gap, 1d, 1c, 1b, 1a, 1.
+        Assert.Equal(new Rectangle(478, 12, 26, 20), Split().BadgeRect(0, 2, 1));
+        Assert.Equal(new Rectangle(448, 12, 26, 20), Split().BadgeRect(0, 2, 0));
+        Assert.Equal(new Rectangle(424, 12, 20, 20), Split().BadgeRect(0, 2));
+        Assert.Equal(new Rectangle(392, 12, 20, 20), Split().BadgeRect(0, 1));
+        Assert.Equal(new Rectangle(354, 12, 26, 20), Split().BadgeRect(0, 0, 3));
+        Assert.Equal(new Rectangle(240, 12, 20, 20), Split().BadgeRect(0, 0));
+    }
+
+    [Fact] public void Width_GrowsSoThatTheTitleKeepsTwoHundredPixels()
+    {
+        Assert.Equal(512, Split().Width);
+        Assert.Equal(new Rectangle(32, 8, 200, 28), Split().TitleRect(0));
+    }
+
+    [Fact] public void Width_StaysAtTheDefault_WhileTheBadgesFit() =>
+        Assert.Equal(360, new PanelLayout(new[] { 2, 0 }, 1, 0, 1f).Width);
+
+    [Fact] public void HitTest_OnArea_ReturnsItsIndex() => Assert.Equal((0, 0, 3), Split().HitTest(new Point(360, 20)));
+    [Fact] public void HitTest_OnNumberOfASplitMonitor_ReturnsNumber() => Assert.Equal((0, 2, PanelLayout.Number), Split().HitTest(new Point(430, 20)));
 
     [Fact] public void BadgeRects_AreRightAligned()
     {
@@ -33,7 +59,7 @@ public class PanelLayoutTests
         Assert.Equal(8 + rows * 28 + 8, l.ContentHeight);
     }
 
-    [Fact] public void HitTest_OnBadge_ReturnsRowAndMonitor() => Assert.Equal((0, 2), L().HitTest(new Point(340, 20)));
+    [Fact] public void HitTest_OnBadge_ReturnsRowAndMonitor() => Assert.Equal((0, 2, PanelLayout.Number), L().HitTest(new Point(340, 20)));
     [Fact] public void HitTest_OnTitle_ReturnsNull() => Assert.Null(L().HitTest(new Point(100, 20)));
     [Fact] public void HitTest_BetweenBadges_ReturnsNull() => Assert.Null(L().HitTest(new Point(306, 20)));
 
@@ -55,5 +81,5 @@ public class PanelLayoutTests
             PanelLayout.FormBounds(new Rectangle(0, 0, 1920, 1040), 360, 2000, 1f));
 
     [Fact] public void Scale150_ScalesAllMeasures() =>
-        Assert.Equal(new Rectangle(498, 18, 30, 30), new PanelLayout(3, 4, 2, 1.5f).BadgeRect(0, 2));
+        Assert.Equal(new Rectangle(498, 18, 30, 30), new PanelLayout(new int[3], 4, 2, 1.5f).BadgeRect(0, 2));
 }

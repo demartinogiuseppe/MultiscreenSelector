@@ -27,6 +27,25 @@ internal static class WindowMover
         return true;
     }
 
+    /// <summary>Moves and resizes the window so that its visible frame fills the area, on the target monitor.</summary>
+    public static bool MoveToArea(IntPtr hwnd, Rectangle area, MonitorInfo target, IReadOnlyList<MonitorInfo> monitors)
+    {
+        if (!Native.IsWindow(hwnd)) return false;
+
+        bool filled = Native.IsIconic(hwnd) ? FillMinimized(hwnd, area, target) : FillShown(hwnd, area, target);
+        if (!filled) return false;
+        if (Monitors.FromWindow(hwnd, monitors)?.Handle != target.Handle) return false;
+
+        Native.SetForegroundWindow(hwnd);
+        return true;
+    }
+
+    /// <summary>The visible bounds: the window rectangle without the invisible resize borders.</summary>
+    internal static Rectangle GetFrame(IntPtr hwnd) =>
+        Native.DwmGetWindowAttribute(hwnd, Native.DWMWA_EXTENDED_FRAME_BOUNDS, out Native.RECT frame, Marshal.SizeOf<Native.RECT>()) == 0
+            ? ToRectangle(frame)
+            : GetRect(hwnd);
+
     public static bool Activate(IntPtr hwnd)
     {
         if (!Native.IsWindow(hwnd)) return false;
@@ -88,6 +107,65 @@ internal static class WindowMover
         var iconic = GetRect(hwnd);
         Native.ShowWindowAsync(hwnd, Native.SW_RESTORE);
         return !WaitUntil(() => !Native.IsIconic(hwnd)) || Enforce(hwnd, iconic, dest, target);
+    }
+
+    static bool FillShown(IntPtr hwnd, Rectangle area, MonitorInfo target)
+    {
+        if (Native.IsZoomed(hwnd))
+        {
+            Native.ShowWindowAsync(hwnd, Native.SW_RESTORE);
+            WaitUntil(() => !Native.IsZoomed(hwnd));
+        }
+
+        var before = GetRect(hwnd);
+        var dest = Areas.WithBorders(area, before, GetFrame(hwnd));
+        if (dest == before) return true;
+        if (!SetRect(hwnd, dest)) return false;
+        return EnforceArea(hwnd, before, area, target);
+    }
+
+    static bool FillMinimized(IntPtr hwnd, Rectangle area, MonitorInfo target)
+    {
+        var placement = new Native.WINDOWPLACEMENT { Length = Marshal.SizeOf<Native.WINDOWPLACEMENT>() };
+        if (!Native.GetWindowPlacement(hwnd, ref placement)) return false;
+
+        // NormalPosition is in workspace coordinates, offset from screen ones by the primary monitor's taskbar.
+        var primary = Screen.PrimaryScreen!;
+        var stored = area;
+        stored.Offset(primary.Bounds.X - primary.WorkingArea.X, primary.Bounds.Y - primary.WorkingArea.Y);
+
+        placement.NormalPosition = new Native.RECT { Left = stored.Left, Top = stored.Top, Right = stored.Right, Bottom = stored.Bottom };
+        // It must come back in the area even if it was maximized before being minimized.
+        placement.Flags = (placement.Flags & ~Native.WPF_RESTORETOMAXIMIZED) | Native.WPF_ASYNCWINDOWPLACEMENT;
+        if (!Native.SetWindowPlacement(hwnd, ref placement)) return false;
+
+        var iconic = GetRect(hwnd);
+        Native.ShowWindowAsync(hwnd, Native.SW_RESTORE);
+        // The borders are unknown until the window is shown: the second pass accounts for them.
+        return !WaitUntil(() => !Native.IsIconic(hwnd)) || EnforceArea(hwnd, iconic, area, target);
+    }
+
+    // Second pass for an area: the borders may have changed (new DPI, or unknown while minimized)
+    // and the application may refuse the size.
+    static bool EnforceArea(IntPtr hwnd, Rectangle before, Rectangle area, MonitorInfo target)
+    {
+        if (!WaitForSettle(hwnd, before)) return false;
+
+        var rect = GetRect(hwnd);
+        var dest = Areas.WithBorders(area, rect, GetFrame(hwnd));
+        if (rect != dest)
+        {
+            if (!SetRect(hwnd, dest)) return false;
+            WaitForSettle(hwnd, rect);
+            rect = GetRect(hwnd);
+        }
+
+        // A window that cannot be as small as the area sticks out: keep what is visible on the monitor.
+        var frame = GetFrame(hwnd);
+        var inside = ClampInto(frame, target.WorkArea);
+        if (inside.Location == frame.Location) return true;
+        rect.Offset(inside.X - frame.X, inside.Y - frame.Y);
+        return SetRect(hwnd, rect);
     }
 
     // Second pass: the target application may resize itself, e.g. when it reacts to the new DPI.

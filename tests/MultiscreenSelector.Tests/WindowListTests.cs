@@ -17,7 +17,7 @@ public class WindowListTests
 
     [Fact] public void Order_MinimizedFirst_OtherwiseStable()
     {
-        WindowInfo W(int h, bool min) => new((IntPtr)h, h.ToString(), null, min, 1);
+        WindowInfo W(int h, bool min) => new((IntPtr)h, h.ToString(), null, min, 1, default);
         var ordered = WindowList.Order(new[] { W(1, false), W(2, true), W(3, false), W(4, true) });
         Assert.Equal(new[] { 2, 4, 1, 3 }, ordered.Select(w => (int)w.Handle));
     }

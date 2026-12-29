@@ -10,6 +10,15 @@ internal sealed class TrayContext : ApplicationContext
     // A tray click deactivates the panel, which closes itself just before the click is delivered.
     const int JustClosedMs = 250;
 
+    static readonly (SplitMode Mode, string Label)[] SplitLabels =
+    [
+        (SplitMode.None, "Intero"),
+        (SplitMode.Columns, "Due affiancate"),
+        (SplitMode.Rows, "Due sovrapposte"),
+        (SplitMode.Quad, "Quattro"),
+    ];
+
+    readonly Settings _settings = Settings.Load(Settings.DefaultPath);
     readonly NotifyIcon _tray;
     readonly ContextMenuStrip _menu = new();
     readonly HotKeyWindow _hotKeyWindow;
@@ -21,13 +30,15 @@ internal sealed class TrayContext : ApplicationContext
 
     public TrayContext()
     {
-        bool startsWithWindows = Startup.IsEnabled();
         // The executable may have been moved since the setting was turned on: store where it is now.
-        if (startsWithWindows) Startup.SetEnabled(true);
-        var startup = new ToolStripMenuItem("Avvia con Windows") { CheckOnClick = true, Checked = startsWithWindows };
-        startup.Click += (_, _) => Startup.SetEnabled(startup.Checked);
-        _menu.Items.Add(startup);
-        _menu.Items.Add("Esci", null, (_, _) => ExitThread());
+        if (Startup.IsEnabled()) Startup.SetEnabled(true);
+        BuildMenu();
+        // Rebuilt every time: monitors come and go, and the ticks follow the settings.
+        _menu.Opening += (_, e) =>
+        {
+            BuildMenu();
+            e.Cancel = false;
+        };
         _hotKeyWindow = new HotKeyWindow(TogglePanel);
 
         _tray = new NotifyIcon
@@ -75,6 +86,34 @@ internal sealed class TrayContext : ApplicationContext
         base.Dispose(disposing);
     }
 
+    void BuildMenu()
+    {
+        while (_menu.Items.Count > 0)
+        {
+            var old = _menu.Items[0];
+            _menu.Items.RemoveAt(0);
+            old.Dispose();
+        }
+
+        foreach (var monitor in Monitors.GetAll())
+        {
+            var item = new ToolStripMenuItem($"Monitor {monitor.Number}");
+            foreach (var (mode, label) in SplitLabels)
+            {
+                var choice = new ToolStripMenuItem(label) { Checked = _settings.GetSplit(monitor.Number) == mode };
+                choice.Click += (_, _) => _settings.SetSplit(monitor.Number, mode);
+                item.DropDownItems.Add(choice);
+            }
+            _menu.Items.Add(item);
+        }
+        _menu.Items.Add(new ToolStripSeparator());
+
+        var startup = new ToolStripMenuItem("Avvia con Windows") { CheckOnClick = true, Checked = Startup.IsEnabled() };
+        startup.Click += (_, _) => Startup.SetEnabled(startup.Checked);
+        _menu.Items.Add(startup);
+        _menu.Items.Add("Esci", null, (_, _) => ExitThread());
+    }
+
     void TogglePanel()
     {
         if (_panel is not null)
@@ -89,8 +128,10 @@ internal sealed class TrayContext : ApplicationContext
         var pointer = Native.MonitorFromPoint(Cursor.Position, Native.MONITOR_DEFAULTTONEAREST);
         var monitor = monitors.FirstOrDefault(m => m.Handle == pointer) ?? monitors[0];
 
-        var panel = new PanelForm(windows, monitors, monitor.WorkArea, monitor.Dpi / 96f);
-        panel.BadgeClicked += (window, target) => OnBadgeClicked(window, target, monitors);
+        var areas = monitors.Select(m => Areas.Split(m.WorkArea, _settings.GetSplit(m.Number))).ToList();
+
+        var panel = new PanelForm(windows, monitors, areas, monitor.WorkArea, monitor.Dpi / 96f);
+        panel.BadgeClicked += (window, target, area) => OnBadgeClicked(window, target, area, monitors);
         panel.FormClosed += (_, _) =>
         {
             _panel = null;
@@ -103,13 +144,15 @@ internal sealed class TrayContext : ApplicationContext
         if (_panel is not null) Native.SetForegroundWindow(_panel.Handle);
     }
 
-    void OnBadgeClicked(WindowInfo window, MonitorInfo monitor, IReadOnlyList<MonitorInfo> monitors)
+    void OnBadgeClicked(WindowInfo window, MonitorInfo monitor, Area? area, IReadOnlyList<MonitorInfo> monitors)
     {
         _panel?.Close();
 
-        bool done = monitor.Number == window.MonitorNumber
-            ? WindowMover.Activate(window.Handle)
-            : WindowMover.MoveTo(window.Handle, monitor, monitors);
+        // Already there (the highlighted badge): only bring it to the front.
+        bool inPlace = area is null ? monitor.Number == window.MonitorNumber : Areas.Fills(window.Frame, area.Bounds);
+        bool done = inPlace ? WindowMover.Activate(window.Handle)
+            : area is null ? WindowMover.MoveTo(window.Handle, monitor, monitors)
+            : WindowMover.MoveToArea(window.Handle, area.Bounds, monitor, monitors);
         if (!done)
             Warn($"Impossibile spostare «{Truncate(window.Title)}». Se il programma è avviato come amministratore, Windows non lo permette.");
     }

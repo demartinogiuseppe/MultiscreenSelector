@@ -2,7 +2,8 @@ using System.Text;
 
 namespace MultiscreenSelector;
 
-internal sealed record WindowInfo(IntPtr Handle, string Title, Icon? Icon, bool IsMinimized, int MonitorNumber);
+/// <param name="Frame">The visible bounds, without the invisible resize borders. Empty when minimized.</param>
+internal sealed record WindowInfo(IntPtr Handle, string Title, Icon? Icon, bool IsMinimized, int MonitorNumber, Rectangle Frame);
 
 internal static class WindowList
 {
@@ -20,7 +21,9 @@ internal static class WindowList
                 IsCloaked(hwnd)))
             {
                 int number = (Monitors.FromWindow(hwnd, monitors) ?? monitors[0]).Number;
-                windows.Add(new WindowInfo(hwnd, title, GetIcon(hwnd), Native.IsIconic(hwnd), number));
+                bool minimized = Native.IsIconic(hwnd);
+                var frame = minimized ? Rectangle.Empty : WindowMover.GetFrame(hwnd);
+                windows.Add(new WindowInfo(hwnd, title, GetIcon(hwnd), minimized, number, frame));
             }
             return true;
         }, IntPtr.Zero);
