@@ -63,7 +63,8 @@ var
   ErrorCode: Integer;
 begin
   Result := True;
-  if not HasDotNet9 then
+  // Non in un'installazione silenziosa: nessuno risponderebbe alla domanda.
+  if not WizardSilent and not HasDotNet9 then
     if MsgBox('{#AppName} richiede .NET 9 Desktop Runtime (64 bit), che su questo PC non risulta installato: senza, l''app non si avvia.' + #13#10#13#10 +
         'Vuoi scaricarlo ora dal sito Microsoft? Al termine del download esegui il file scaricato.' + #13#10#13#10 +
         'Pagina di download: {#DotNetPage}' + #13#10#13#10 +
