@@ -18,6 +18,7 @@ internal sealed class PanelForm : Form
     readonly Font _font;
     readonly Font _badgeFont;
     readonly Bitmap?[] _icons;
+    readonly System.Windows.Forms.Timer? _previewTimer;
     bool _closing;
 
     /// <summary>The area is null when the monitor's number was clicked.</summary>
@@ -63,6 +64,15 @@ internal sealed class PanelForm : Form
         _canvas.LocationChanged += (_, _) => _canvas.Invalidate();
         Controls.Add(_canvas);
         AutoScroll = scrolls;
+
+        if (anchor is not null)
+        {
+            // Opened on a taskbar button: the pointer rests there, and Windows shows the preview with a delay.
+            TaskbarButton.HidePreview();
+            _previewTimer = new System.Windows.Forms.Timer { Interval = 100 };
+            _previewTimer.Tick += (_, _) => TaskbarButton.HidePreview();
+            _previewTimer.Start();
+        }
     }
 
     protected override CreateParams CreateParams
@@ -98,6 +108,7 @@ internal sealed class PanelForm : Form
     {
         if (disposing)
         {
+            _previewTimer?.Dispose();
             _font.Dispose();
             _badgeFont.Dispose();
             foreach (var icon in _icons) icon?.Dispose();

@@ -23,6 +23,7 @@ internal static class Native
     public const uint SWP_NOZORDER = 4;
     public const uint SWP_NOACTIVATE = 0x10;
     public const uint SWP_ASYNCWINDOWPOS = 0x4000;
+    public const int SW_HIDE = 0;
     public const int SW_SHOWMINIMIZED = 2;
     public const int SW_MAXIMIZE = 3;
     public const int SW_SHOWMAXIMIZED = 3;
@@ -67,6 +68,9 @@ internal static class Native
 
     [DllImport("user32.dll")]
     public static extern IntPtr WindowFromPoint(Point point);
+
+    [DllImport("user32.dll", EntryPoint = "FindWindowW", CharSet = CharSet.Unicode)]
+    public static extern IntPtr FindWindow(string className, string? title);
 
     [DllImport("user32.dll", EntryPoint = "GetClassNameW", CharSet = CharSet.Unicode)]
     public static extern int GetClassName(IntPtr hwnd, StringBuilder name, int maxCount);

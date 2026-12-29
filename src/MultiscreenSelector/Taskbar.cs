@@ -114,6 +114,18 @@ internal static partial class TaskbarButton
         }
     }
 
+    /// <summary>
+    /// Hides the thumbnail preview Windows shows while the pointer rests on a button: it is
+    /// topmost too, and would cover a panel opened right above that button. Windows shows it
+    /// again by itself the next time the pointer rests on a button.
+    /// </summary>
+    public static void HidePreview()
+    {
+        IntPtr preview = Native.FindWindow("TaskListThumbnailWnd", null);
+        if (preview != IntPtr.Zero && Native.IsWindowVisible(preview))
+            Native.ShowWindowAsync(preview, Native.SW_HIDE);
+    }
+
     /// <summary>The names an application may go by on the taskbar: its process and its file description.</summary>
     public static IEnumerable<string> AppNames(WindowInfo window)
     {
