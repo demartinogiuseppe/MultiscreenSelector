@@ -28,7 +28,8 @@ internal static class WindowList
     }
 
     public static bool IsListable(bool visible, bool hasOwner, int exStyle, string title, bool cloaked) =>
-        visible && !hasOwner && (exStyle & Native.WS_EX_TOOLWINDOW) == 0 && title.Length > 0 && !cloaked;
+        visible && !hasOwner && (exStyle & Native.WS_EX_TOOLWINDOW) == 0 &&
+        (exStyle & (Native.WS_EX_NOACTIVATE | Native.WS_EX_APPWINDOW)) != Native.WS_EX_NOACTIVATE && title.Length > 0 && !cloaked;
 
     public static IReadOnlyList<WindowInfo> Order(IEnumerable<WindowInfo> windows) =>
         windows.OrderByDescending(w => w.IsMinimized).ToList();

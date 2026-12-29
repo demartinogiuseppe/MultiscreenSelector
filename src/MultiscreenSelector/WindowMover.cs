@@ -28,7 +28,7 @@ internal static class WindowMover
     public static bool Activate(IntPtr hwnd)
     {
         if (!Native.IsWindow(hwnd)) return false;
-        if (Native.IsIconic(hwnd)) Native.ShowWindowAsync(hwnd, Native.SW_RESTORE);
+        if (Native.IsIconic(hwnd) && !Native.ShowWindowAsync(hwnd, Native.SW_RESTORE)) return false;
         Native.SetForegroundWindow(hwnd);
         return true;
     }

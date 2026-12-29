@@ -4,7 +4,7 @@ internal sealed class TrayContext : ApplicationContext
 {
     const string AppName = "MultiscreenSelector";
     const int HotKeyId = 1;
-    const uint HotKey = 0x4D; // M, with Ctrl+Alt
+    const uint HotKey = 0x20; // VK_SPACE, with Ctrl+Alt
     const int BalloonMs = 5000;
     const int TitleMaxLength = 40;
     // A tray click deactivates the panel, which closes itself just before the click is delivered.
@@ -42,7 +42,7 @@ internal sealed class TrayContext : ApplicationContext
 
         if (!Native.RegisterHotKey(_hotKeyWindow.Handle, HotKeyId,
                 Native.MOD_CONTROL | Native.MOD_ALT | Native.MOD_NOREPEAT, HotKey))
-            Warn("La scorciatoia Ctrl+Alt+M è già usata da un altro programma. Apri il pannello dall'icona.");
+            Warn("La scorciatoia Ctrl+Alt+Spazio è già usata da un altro programma. Apri il pannello dall'icona.");
     }
 
     internal static string Truncate(string title)
