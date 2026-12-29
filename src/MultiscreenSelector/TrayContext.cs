@@ -114,7 +114,12 @@ internal sealed class TrayContext : ApplicationContext
         _menu.Items.Add(new ToolStripSeparator());
 
         var startup = new ToolStripMenuItem("Avvia con Windows") { CheckOnClick = true, Checked = Startup.IsEnabled() };
-        startup.Click += (_, _) => Startup.SetEnabled(startup.Checked);
+        startup.Click += (_, _) =>
+        {
+            // The tick is read again from the registry the next time the menu opens.
+            if (!Startup.SetEnabled(startup.Checked))
+                Warn("Windows non permette di cambiare l'avvio automatico su questo PC.");
+        };
         _menu.Items.Add(startup);
         _menu.Items.Add("Esci", null, (_, _) => ExitThread());
     }
