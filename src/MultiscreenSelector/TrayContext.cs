@@ -62,6 +62,8 @@ internal sealed class TrayContext : ApplicationContext
         if (!Native.RegisterHotKey(_hotKeyWindow.Handle, HotKeyId,
                 Native.MOD_CONTROL | Native.MOD_ALT | Native.MOD_NOREPEAT, HotKey))
             Warn("La scorciatoia Ctrl+Alt+Spazio è già usata da un altro programma. Apri il pannello dall'icona.");
+        if (!_taskbarHook.Installed)
+            Warn("Windows non permette di riconoscere Ctrl+tasto destro sulla barra. Apri il pannello dall'icona o con Ctrl+Alt+Spazio.");
     }
 
     internal static string Truncate(string title)

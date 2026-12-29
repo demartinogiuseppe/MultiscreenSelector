@@ -41,6 +41,9 @@ internal sealed class TaskbarHook : IDisposable
         ready.Wait();
     }
 
+    /// <summary>False if Windows refused the hook: Ctrl+right click then does nothing.</summary>
+    public bool Installed => _hook != IntPtr.Zero;
+
     public void Dispose()
     {
         Native.PostThreadMessage(_threadId, WM_QUIT, IntPtr.Zero, IntPtr.Zero);
