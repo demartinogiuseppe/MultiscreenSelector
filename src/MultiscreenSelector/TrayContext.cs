@@ -59,10 +59,15 @@ internal sealed class TrayContext : ApplicationContext
             else TogglePanel();
         };
 
-        if (!Native.RegisterHotKey(_hotKeyWindow.Handle, HotKeyId,
-                Native.MOD_CONTROL | Native.MOD_ALT | Native.MOD_NOREPEAT, HotKey))
+        bool hotKey = Native.RegisterHotKey(_hotKeyWindow.Handle, HotKeyId,
+            Native.MOD_CONTROL | Native.MOD_ALT | Native.MOD_NOREPEAT, HotKey);
+        bool taskbar = _taskbarHook.Installed;
+        // One message at most: a second balloon would replace the first.
+        if (!hotKey && !taskbar)
+            Warn("La scorciatoia Ctrl+Alt+Spazio è già usata da un altro programma e Windows non permette di riconoscere Ctrl+tasto destro sulla barra. Apri il pannello dall'icona.");
+        else if (!hotKey)
             Warn("La scorciatoia Ctrl+Alt+Spazio è già usata da un altro programma. Apri il pannello dall'icona.");
-        if (!_taskbarHook.Installed)
+        else if (!taskbar)
             Warn("Windows non permette di riconoscere Ctrl+tasto destro sulla barra. Apri il pannello dall'icona o con Ctrl+Alt+Spazio.");
     }
 
