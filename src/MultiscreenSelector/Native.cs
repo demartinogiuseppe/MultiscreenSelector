@@ -16,6 +16,7 @@ internal static class Native
     public const uint SMTO_ABORTIFHUNG = 2;
     public const int GCLP_HICONSM = -34;
     public const int WPF_RESTORETOMAXIMIZED = 2;
+    public const int WPF_ASYNCWINDOWPLACEMENT = 4;
     public const uint SWP_NOZORDER = 4;
     public const uint SWP_NOACTIVATE = 0x10;
     public const uint SWP_ASYNCWINDOWPOS = 0x4000;
