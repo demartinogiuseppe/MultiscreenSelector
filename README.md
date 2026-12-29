@@ -34,12 +34,16 @@ The panel lists every open window, minimized ones first. Each row has a numbered
 
 ### Monitor areas
 
-Right-click the tray icon to split each monitor into areas:
+Right-click the tray icon and choose, for each monitor, how to split it into areas:
+
+![The tray menu: each monitor has its own split setting](docs/screenshots/split-menu.png)
 
 - **Intero**: no split
 - **Due affiancate**: two areas side by side
 - **Due sovrapposte**: two areas, one above the other
 - **Quattro**: four quarters
+
+![The four split modes and the names of their areas](docs/screenshots/split-modes.png)
 
 A split monitor gets extra badges (`1a`, `1b`, `1c`, `1d`…). Click one and the window is resized to fill that area exactly.
 
