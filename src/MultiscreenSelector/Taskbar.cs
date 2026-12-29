@@ -16,22 +16,44 @@ internal sealed class TaskbarHook : IDisposable
     // The window that holds the buttons, on the main taskbar and on those of the other monitors.
     const string TaskListClass = "MSTaskListWClass";
 
+    const uint WM_QUIT = 0x12;
+
     readonly Action<Point> _clicked;
+    readonly SynchronizationContext _context;
     // Kept in a field: the hook holds a native pointer to it.
     readonly Native.HookProc _callback;
-    readonly IntPtr _hook;
+    readonly Thread _thread;
+    uint _threadId;
+    IntPtr _hook;
     bool _swallowUp;
 
-    /// <param name="clicked">Called on the thread that created the hook, after the click has been dealt with.</param>
+    /// <param name="clicked">Called on the thread that created this object, after the click has been dealt with.</param>
     public TaskbarHook(Action<Point> clicked)
     {
         _clicked = clicked;
+        _context = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
         _callback = Callback;
-        _hook = Native.SetWindowsHookEx(WH_MOUSE_LL, _callback, Native.GetModuleHandle(null), 0);
+        // On a thread of its own: Windows waits for the hook on every mouse event of the system,
+        // and removes a hook that answers late, as the UI thread would while it moves a window.
+        using var ready = new ManualResetEventSlim();
+        _thread = new Thread(() => Run(ready)) { IsBackground = true, Name = "TaskbarHook" };
+        _thread.Start();
+        ready.Wait();
     }
 
     public void Dispose()
     {
+        Native.PostThreadMessage(_threadId, WM_QUIT, IntPtr.Zero, IntPtr.Zero);
+        _thread.Join(1000);
+    }
+
+    void Run(ManualResetEventSlim ready)
+    {
+        _threadId = Native.GetCurrentThreadId();
+        _hook = Native.SetWindowsHookEx(WH_MOUSE_LL, _callback, Native.GetModuleHandle(null), 0);
+        ready.Set();
+        // Windows calls the hook from this loop.
+        while (Native.GetMessage(out _, IntPtr.Zero, 0, 0) > 0) { }
         if (_hook != IntPtr.Zero) Native.UnhookWindowsHookEx(_hook);
     }
 
@@ -45,10 +67,10 @@ internal sealed class TaskbarHook : IDisposable
             {
                 // The point is the first field of MSLLHOOKSTRUCT.
                 var point = Marshal.PtrToStructure<Point>(lParam);
-                if (IsTaskList(point) && SynchronizationContext.Current is { } context)
+                if (IsTaskList(point))
                 {
                     _swallowUp = true;
-                    context.Post(_ => _clicked(point), null);
+                    _context.Post(_ => _clicked(point), null);
                     return 1;
                 }
             }
