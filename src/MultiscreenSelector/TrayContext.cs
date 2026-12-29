@@ -21,6 +21,12 @@ internal sealed class TrayContext : ApplicationContext
 
     public TrayContext()
     {
+        bool startsWithWindows = Startup.IsEnabled();
+        // The executable may have been moved since the setting was turned on: store where it is now.
+        if (startsWithWindows) Startup.SetEnabled(true);
+        var startup = new ToolStripMenuItem("Avvia con Windows") { CheckOnClick = true, Checked = startsWithWindows };
+        startup.Click += (_, _) => Startup.SetEnabled(startup.Checked);
+        _menu.Items.Add(startup);
         _menu.Items.Add("Esci", null, (_, _) => ExitThread());
         _hotKeyWindow = new HotKeyWindow(TogglePanel);
 
