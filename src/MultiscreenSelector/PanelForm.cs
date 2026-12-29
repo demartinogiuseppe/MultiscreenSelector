@@ -1,5 +1,3 @@
-using System.Runtime.InteropServices;
-
 namespace MultiscreenSelector;
 
 internal sealed class PanelForm : Form
@@ -18,6 +16,7 @@ internal sealed class PanelForm : Form
     readonly Canvas _canvas = new();
     readonly Font _font;
     readonly Font _badgeFont;
+    readonly Bitmap?[] _icons;
     bool _closing;
 
     public event Action<WindowInfo, MonitorInfo>? BadgeClicked;
@@ -31,6 +30,8 @@ internal sealed class PanelForm : Form
         // 9 pt = 12 px at scale 1. In pixels, so that it follows the scale of the target monitor.
         _font = new Font("Segoe UI", 12 * scale, GraphicsUnit.Pixel);
         _badgeFont = new Font(_font, FontStyle.Bold);
+        // Copied now: the handles belong to other applications, which may close while the panel is open.
+        _icons = windows.Select((w, row) => TryToBitmap(w.Icon, _layout.IconRect(row).Width)).ToArray();
 
         AutoScaleMode = AutoScaleMode.None;
         FormBorderStyle = FormBorderStyle.None;
@@ -94,6 +95,7 @@ internal sealed class PanelForm : Form
         {
             _font.Dispose();
             _badgeFont.Dispose();
+            foreach (var icon in _icons) icon?.Dispose();
         }
         base.Dispose(disposing);
     }
@@ -122,7 +124,10 @@ internal sealed class PanelForm : Form
         for (int row = 0; row < _windows.Count; row++)
         {
             var window = _windows[row];
-            DrawIcon(g, window.Icon, _layout.IconRect(row), badgeBrush);
+            if (_icons[row] is { } icon)
+                g.DrawImage(icon, _layout.IconRect(row));
+            else
+                g.FillRectangle(badgeBrush, _layout.IconRect(row));
             TextRenderer.DrawText(g, window.Title, _font, _layout.TitleRect(row), TextColor,
                 TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
 
@@ -144,21 +149,21 @@ internal sealed class PanelForm : Form
         g.DrawRectangle(borderPen, 0, -_canvas.Top, _canvas.Width - 1, ClientSize.Height - 1);
     }
 
-    static void DrawIcon(Graphics g, Icon? icon, Rectangle rect, Brush placeholder)
+    /// <summary>A copy of the icon at the given size, or null if there is no icon or it cannot be read.</summary>
+    internal static Bitmap? TryToBitmap(Icon? icon, int size)
     {
-        if (icon is not null)
+        if (icon is null) return null;
+        try
         {
-            try
-            {
-                g.DrawIcon(icon, rect);
-                return;
-            }
-            catch (Exception e) when (e is ArgumentException or ExternalException)
-            {
-                // The application that owns the icon has closed: fall through to the placeholder.
-            }
+            using var original = icon.ToBitmap();
+            return new Bitmap(original, size, size);
         }
-        g.FillRectangle(placeholder, rect);
+        catch (Exception)
+        {
+            // Deliberately broad: GDI+ reports a dead handle with unrelated exception types
+            // (ArgumentException, DivideByZeroException), and an icon must never crash the panel.
+            return null;
+        }
     }
 
     sealed class Canvas : Control
