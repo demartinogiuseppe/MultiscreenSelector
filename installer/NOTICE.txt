@@ -1,0 +1,17 @@
+ANTIVIRUS NOTICE
+
+To recognise Ctrl+right-click on the taskbar buttons, MultiscreenSelector watches mouse clicks system-wide; it also moves and resizes windows that belong to other programs.
+
+Some antivirus products treat this behaviour as suspicious: they may show a warning, quarantine the app or prevent it from starting.
+
+Neither the installer nor the app is digitally signed. Because of this, Windows SmartScreen may show the "Windows protected your PC" message.
+
+WHAT THE APP DOES AND DOES NOT DO
+
+- It collects no data and makes no network connections.
+- It does not record what you type or how you move the mouse: it only checks whether a right-click with Ctrl held down lands on a taskbar button.
+- It only saves its own settings and, if you turn it on from the menu, the entry that starts it with Windows.
+
+If your antivirus flags the app, you can add it to the exceptions, or not install it.
+
+The program is distributed under the MIT license, as is and without warranty of any kind.

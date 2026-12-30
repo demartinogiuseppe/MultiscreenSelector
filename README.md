@@ -38,10 +38,10 @@ Right-click the tray icon and choose, for each monitor, how to split it into are
 
 ![The tray menu: each monitor has its own split setting](docs/screenshots/split-menu.png)
 
-- **Intero**: no split
-- **Due affiancate**: two areas side by side
-- **Due sovrapposte**: two areas, one above the other
-- **Quattro**: four quarters
+- **Whole**: no split
+- **Two side by side**: a left and a right area
+- **Two stacked**: one area above the other
+- **Four**: four quarters
 
 ![The four split modes and the names of their areas](docs/screenshots/split-modes.png)
 
@@ -49,7 +49,7 @@ A split monitor gets extra badges (`1a`, `1b`, `1c`, `1d`…). Click one and the
 
 ![The panel with monitor 1 split in two and monitor 2 split in four](docs/screenshots/areas.png)
 
-The same menu has **Avvia con Windows**, to start the tool when you sign in.
+The same menu has **Start with Windows**, to start the tool when you sign in.
 
 ## Requirements
 
@@ -68,7 +68,6 @@ The tool collects no data, makes no network connections, and does not record key
 
 ## Known limits
 
-- The interface is in Italian.
 - Developed and tested on Windows 10. The `Ctrl`+right-click gesture depends on how the Windows 10 taskbar is built and has not been tested on Windows 11; the hotkey and the tray icon do not depend on it.
 - Windows of programs running as administrator cannot be moved: Windows does not allow it.
 - `AltGr` counts as `Ctrl`+`Alt`, so `AltGr`+`Space` also opens the panel.

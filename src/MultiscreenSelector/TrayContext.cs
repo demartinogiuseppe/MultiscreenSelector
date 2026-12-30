@@ -14,10 +14,10 @@ internal sealed class TrayContext : ApplicationContext
 
     static readonly (SplitMode Mode, string Label)[] SplitLabels =
     [
-        (SplitMode.None, "Intero"),
-        (SplitMode.Columns, "Due affiancate"),
-        (SplitMode.Rows, "Due sovrapposte"),
-        (SplitMode.Quad, "Quattro"),
+        (SplitMode.None, "Whole"),
+        (SplitMode.Columns, "Two side by side"),
+        (SplitMode.Rows, "Two stacked"),
+        (SplitMode.Quad, "Four"),
     ];
 
     readonly Settings _settings = Settings.Load(Settings.DefaultPath);
@@ -67,11 +67,11 @@ internal sealed class TrayContext : ApplicationContext
         bool taskbar = _taskbarHook.Installed;
         // One message at most: a second balloon would replace the first.
         if (!hotKey && !taskbar)
-            Warn("La scorciatoia Ctrl+Alt+Spazio è già usata da un altro programma e Windows non permette di riconoscere Ctrl+tasto destro sulla barra. Apri il pannello dall'icona.");
+            Warn("The Ctrl+Alt+Space shortcut is already used by another program, and Windows does not let this app recognise Ctrl+right-click on the taskbar. Open the panel from the icon.");
         else if (!hotKey)
-            Warn("La scorciatoia Ctrl+Alt+Spazio è già usata da un altro programma. Apri il pannello dall'icona.");
+            Warn("The Ctrl+Alt+Space shortcut is already used by another program. Open the panel from the icon.");
         else if (!taskbar)
-            Warn("Windows non permette di riconoscere Ctrl+tasto destro sulla barra. Apri il pannello dall'icona o con Ctrl+Alt+Spazio.");
+            Warn("Windows does not let this app recognise Ctrl+right-click on the taskbar. Open the panel from the icon or with Ctrl+Alt+Space.");
     }
 
     internal static string Truncate(string title)
@@ -121,15 +121,15 @@ internal sealed class TrayContext : ApplicationContext
         }
         _menu.Items.Add(new ToolStripSeparator());
 
-        var startup = new ToolStripMenuItem("Avvia con Windows") { CheckOnClick = true, Checked = Startup.IsEnabled() };
+        var startup = new ToolStripMenuItem("Start with Windows") { CheckOnClick = true, Checked = Startup.IsEnabled() };
         startup.Click += (_, _) =>
         {
             // The tick is read again from the registry the next time the menu opens.
             if (!Startup.SetEnabled(startup.Checked))
-                Warn("Windows non permette di cambiare l'avvio automatico su questo PC.");
+                Warn("Windows does not let this app change the start-with-Windows setting on this PC.");
         };
         _menu.Items.Add(startup);
-        _menu.Items.Add("Esci", null, (_, _) => ExitThread());
+        _menu.Items.Add("Exit", null, (_, _) => ExitThread());
     }
 
     void TogglePanel()
@@ -207,7 +207,7 @@ internal sealed class TrayContext : ApplicationContext
     {
         if (_disposed) return;
 
-        string message = $"Impossibile spostare «{Truncate(window.Title)}». Se il programma è avviato come amministratore, Windows non lo permette.";
+        string message = $"Could not move \"{Truncate(window.Title)}\". If the program runs as administrator, Windows does not allow it.";
         if (inPlace)
         {
             Warn(message);

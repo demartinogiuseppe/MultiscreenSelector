@@ -135,7 +135,7 @@ internal sealed class PanelForm : Form
         using var highlightBrush = new SolidBrush(Highlight);
 
         if (_windows.Count == 0)
-            TextRenderer.DrawText(g, "Nessuna finestra aperta", _font, _layout.RowRect(0), TextColor,
+            TextRenderer.DrawText(g, "No open windows", _font, _layout.RowRect(0), TextColor,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
 
         for (int row = 0; row < _windows.Count; row++)
